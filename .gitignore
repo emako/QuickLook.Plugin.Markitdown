@@ -9,5 +9,4 @@ __pycache__/
 
 # Ignore Python egg/build dirs
 *.egg-info/
-build/
 dist/
