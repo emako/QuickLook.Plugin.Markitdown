@@ -10,3 +10,41 @@ __pycache__/
 # Ignore Python egg/build dirs
 *.egg-info/
 dist/
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.VC.db
+*.VC.VC.opendb
+
+# .NET build output
+**/obj/
+/bin/
+**/bin/Debug/
+**/bin/Release/
+**/TestResults/
+*.nupkg
+*.snupkg
+
+# NuGet
+project.lock.json
+project.fragment.lock.json
+artifacts/
+packages/
+
+# Packaging output (see Scripts/pack-zip.ps1)
+*.qlplugin
+
+# Logs and temp files
+*.log
+*.tmp
+*.bak
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
