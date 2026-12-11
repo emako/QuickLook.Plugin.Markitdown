@@ -5,14 +5,17 @@
 
 .DESCRIPTION
   Downloads CPython Windows embeddable amd64, enables site-packages + pip,
-  installs markitdown[all], and writes:
-    build/bin/markitdown-v<md>-python-<py>-embed-amd64
+  installs markitdown[all], and writes directly into:
+    build/bin
+  If a pandoc-*.zip archive is present in the output directory (or specified
+  via -PandocZip), extracts only pandoc.exe into Scripts\pandoc.exe.
 #>
 [CmdletBinding()]
 param(
     [string]$PythonVersion = "3.14.4",
     [string]$MarkitdownVersion = "0.1.10",
     [string]$OutputDir = "",
+    [string]$PandocZip = "",
     [switch]$Force
 )
 
@@ -34,8 +37,7 @@ function Assert-Sha256([string]$Path, [string]$Expected) {
 # docs/skills/build-markitdown-embed/scripts -> repo root
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..\..")).Path
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
-    $folderName = "markitdown-v$MarkitdownVersion-python-$PythonVersion-embed-amd64"
-    $OutputDir = Join-Path $repoRoot "build\bin\$folderName"
+    $OutputDir = Join-Path $repoRoot "build\bin"
 }
 
 $embedZipUrl = "https://www.python.org/ftp/python/$PythonVersion/python-$PythonVersion-embed-amd64.zip"
@@ -55,11 +57,16 @@ Write-Step "Python:    $PythonVersion embed-amd64"
 Write-Step "Package:   markitdown[all]==$MarkitdownVersion"
 
 if (Test-Path -LiteralPath $OutputDir) {
-    if (-not $Force) {
-        throw "Output directory already exists: $OutputDir`nRe-run with -Force to replace it."
+    $existingItems = @(Get-ChildItem -LiteralPath $OutputDir -Force | Where-Object { $_.Name -notlike "pandoc-*.zip" })
+    if ($existingItems.Count -gt 0) {
+        if (-not $Force) {
+            throw "Output directory already contains runtime files: $OutputDir`nRe-run with -Force to replace them."
+        }
+        Write-Step "Removing existing runtime files under output (-Force, preserving pandoc-*.zip)"
+        foreach ($item in $existingItems) {
+            Remove-Item -LiteralPath $item.FullName -Recurse -Force
+        }
     }
-    Write-Step "Removing existing output (-Force)"
-    Remove-Item -LiteralPath $OutputDir -Recurse -Force
 }
 
 $workRoot = Join-Path $env:TEMP ("markitdown-embed-build-" + [guid]::NewGuid().ToString("N"))
@@ -110,10 +117,59 @@ try {
     & $pythonExe -m pip install --no-warn-script-location "markitdown[all]==$MarkitdownVersion"
     if ($LASTEXITCODE -ne 0) { throw "pip install markitdown[all] failed with exit code $LASTEXITCODE" }
 
+    Write-Step "Making Scripts launchers portable (relative shebang)"
+    $scriptsDir = Join-Path $OutputDir "Scripts"
+    & $pythonExe -B -c "
+import glob, os, sys
+scripts_dir, python_exe = sys.argv[1], sys.argv[2]
+old_shebang = ('#!' + python_exe).encode('utf-8')
+for p in glob.glob(os.path.join(scripts_dir, '*')):
+    if not os.path.isfile(p):
+        continue
+    data = open(p, 'rb').read()
+    if old_shebang not in data:
+        continue
+    if p.lower().endswith('.exe'):
+        open(p, 'wb').write(data.replace(old_shebang, b'#!<launcher_dir>\\..\\python.exe'))
+    elif p.lower().endswith('.py'):
+        open(p, 'wb').write(data.replace(old_shebang, b'#!..\\python.exe'))
+" $scriptsDir $pythonExe
+    if ($LASTEXITCODE -ne 0) { throw "Failed to patch Scripts shebangs" }
+
+    $resolvedPandocZip = $PandocZip
+    if ([string]::IsNullOrWhiteSpace($resolvedPandocZip)) {
+        $candidate = Get-ChildItem -LiteralPath $OutputDir -Filter "pandoc-*.zip" -File -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending |
+            Select-Object -First 1
+        if ($candidate) {
+            $resolvedPandocZip = $candidate.FullName
+        }
+    }
+    $pandocExe = $null
+    if (-not [string]::IsNullOrWhiteSpace($resolvedPandocZip)) {
+        if (-not (Test-Path -LiteralPath $resolvedPandocZip)) {
+            throw "Pandoc archive not found: $resolvedPandocZip"
+        }
+        Write-Step "Extracting pandoc.exe from $(Split-Path -Leaf $resolvedPandocZip) into Scripts"
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $pandocDest = Join-Path $scriptsDir "pandoc.exe"
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($resolvedPandocZip)
+        try {
+            $entry = $zip.Entries | Where-Object { $_.Name -ieq "pandoc.exe" } | Select-Object -First 1
+            if (-not $entry) {
+                throw "pandoc.exe not found inside $resolvedPandocZip"
+            }
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $pandocDest, $true)
+        } finally {
+            $zip.Dispose()
+        }
+        $pandocExe = $pandocDest
+    }
+
     $cleanupScript = Join-Path $repoRoot "build\remove_pycache.py"
     if (Test-Path -LiteralPath $cleanupScript) {
         Write-Step "Removing __pycache__ via build/remove_pycache.py"
-        & $pythonExe $cleanupScript
+        & $pythonExe -B $cleanupScript
     } else {
         Write-Step "Removing __pycache__ directories"
         Get-ChildItem -LiteralPath $OutputDir -Directory -Recurse -Filter "__pycache__" -ErrorAction SilentlyContinue |
@@ -121,13 +177,13 @@ try {
     }
 
     Write-Step "Smoke test: import markitdown + CLI presence"
-    $versionOut = & $pythonExe -c "from importlib.metadata import version; print(version('markitdown'))"
+    $versionOut = & $pythonExe -B -c "from importlib.metadata import version; print(version('markitdown'))"
     if ($LASTEXITCODE -ne 0) { throw "markitdown import/version check failed" }
     $versionOut = "$versionOut".Trim()
     if ($versionOut -ne $MarkitdownVersion) {
         throw "Installed markitdown version is '$versionOut', expected '$MarkitdownVersion'"
     }
-    $markitdownExe = Join-Path $OutputDir "Scripts\markitdown.exe"
+    $markitdownExe = Join-Path $scriptsDir "markitdown.exe"
     if (-not (Test-Path -LiteralPath $markitdownExe)) {
         throw "Missing CLI: $markitdownExe"
     }
@@ -137,6 +193,9 @@ try {
     Write-Host "  Dir:  $OutputDir"
     Write-Host "  Py:   $pythonExe"
     Write-Host "  CLI:  $markitdownExe"
+    if ($pandocExe) {
+        Write-Host "  Pndc: $pandocExe"
+    }
     Write-Host "  Ver:  $versionOut"
 }
 finally {

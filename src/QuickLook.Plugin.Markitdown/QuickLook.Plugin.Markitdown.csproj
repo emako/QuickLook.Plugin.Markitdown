@@ -92,8 +92,8 @@
         <None Include="Translations.config">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <Content Include="..\..\build\bin\markitdown-v0.1.10-python-3.14.4-embed-amd64\**\*">
-            <Link>markitdown-v0.1.10-python-3.14.4-embed-amd64\%(RecursiveDir)%(Filename)%(Extension)</Link>
+        <Content Include="..\..\build\bin\**\*" Exclude="..\..\build\bin\pandoc-*.zip">
+            <Link>bin\%(RecursiveDir)%(Filename)%(Extension)</Link>
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
     </ItemGroup>
