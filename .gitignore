@@ -35,7 +35,7 @@ project.fragment.lock.json
 artifacts/
 packages/
 
-# Packaging output (see Scripts/pack-zip.ps1)
+# Packaging output (see build/pack-zip.ps1)
 *.qlplugin
 
 # Logs and temp files
@@ -48,3 +48,4 @@ packages/
 Thumbs.db
 desktop.ini
 .idea/
+/build/bin

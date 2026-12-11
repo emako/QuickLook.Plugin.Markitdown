@@ -1,4 +1,4 @@
-﻿$tag = git describe --always --tags "--abbrev=0"
+$tag = git describe --always --tags "--abbrev=0"
 $revision = git describe --always --tags
 
 $text = @"
