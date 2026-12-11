@@ -2,9 +2,9 @@
 name: build-markitdown-embed
 description: >-
   重建 QuickLook.Plugin.Markitdown 所需的便携 Python embed 运行时目录
-  build/bin/markitdown-v0.1.5-python-3.14.4-embed-amd64（下载 Python 3.14.4
-  embed-amd64、启用 site/pip、安装 markitdown[all]==0.1.5）。在用户要求生成/
-  下载/恢复 markitdown embed、markitdown-v0.1.5、python-3.14.4-embed-amd64、
+  build/bin/markitdown-v0.1.10-python-3.14.4-embed-amd64（下载 Python 3.14.4
+  embed-amd64、启用 site/pip、安装 markitdown[all]==0.1.10）。在用户要求生成/
+  下载/恢复 markitdown embed、markitdown-v0.1.10、python-3.14.4-embed-amd64、
   build/bin markitdown 二进制，或运行 /build-markitdown-embed 时使用。
 ---
 
@@ -16,15 +16,15 @@ description: >-
 
 | 项 | 值 |
 |----|----|
-| 输出目录 | `<repo>/build/bin/markitdown-v0.1.5-python-3.14.4-embed-amd64` |
+| 输出目录 | `<repo>/build/bin/markitdown-v0.1.10-python-3.14.4-embed-amd64` |
 | Python | 3.14.4 Windows embeddable amd64 |
-| 包 | `markitdown[all]==0.1.5` |
+| 包 | `markitdown[all]==0.1.10` |
 | 入口 | `Scripts\markitdown.exe`（以及根目录 `python.exe`） |
 
 ## 硬性规则
 
 1. 调用后**直接执行**本 skill 的构建脚本，不要只口头描述步骤。
-2. 默认输出路径固定为仓库 `build/bin/markitdown-v0.1.5-python-3.14.4-embed-amd64`；用户给出其他路径时再覆盖。
+2. 默认输出路径固定为仓库 `build/bin/markitdown-v0.1.10-python-3.14.4-embed-amd64`；用户给出其他路径时再覆盖。
 3. **不要**把该目录重新 `git add` / commit，除非用户明确要求；它体积大，应留在本地/打包产物中。
 4. 目标目录已存在且用户未要求强制重建时：先说明已存在，再问是否 `-Force` 覆盖。
 5. 构建完成后确认 `markitdown` 版本与 `Scripts\markitdown.exe` 存在，并向用户汇报输出路径与验证结果。
@@ -48,8 +48,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "docs\skills\build-markitdow
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File "docs\skills\build-markitdown-embed\scripts\Build-MarkitdownEmbed.ps1" `
   -PythonVersion 3.14.4 `
-  -MarkitdownVersion 0.1.5 `
-  -OutputDir "D:\GitHub\QuickLook.Plugin.Markitdown\build\bin\markitdown-v0.1.5-python-3.14.4-embed-amd64" `
+  -MarkitdownVersion 0.1.10 `
+  -OutputDir "D:\GitHub\QuickLook.Plugin.Markitdown\build\bin\markitdown-v0.1.10-python-3.14.4-embed-amd64" `
   -Force
 ```
 
@@ -59,8 +59,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "docs\skills\build-markitdow
 2. 解压到输出目录
 3. 改写 `python314._pth`：加入 `Lib\site-packages` 并启用 `import site`
 4. 下载 `https://bootstrap.pypa.io/get-pip.py` 并安装 pip
-5. 安装 `markitdown==<ver>`，再单独安装 `[all]` 扩展依赖  
-   （注意：官方 `markitdown[all]==0.1.5` 固定 `youtube-transcript-api~=1.0.0`，与 Python 3.14 不兼容；脚本改用 `youtube-transcript-api>=1.2.3`，与历史产物一致）
+5. 安装 `markitdown[all]==<ver>`
 6. 删除 `__pycache__`（调用仓库已有 `build/remove_pycache.py`，若存在）
 7. 冒烟：校验已安装版本与 CLI 文件
 

@@ -11,7 +11,7 @@
 [CmdletBinding()]
 param(
     [string]$PythonVersion = "3.14.4",
-    [string]$MarkitdownVersion = "0.1.5",
+    [string]$MarkitdownVersion = "0.1.10",
     [string]$OutputDir = "",
     [switch]$Force
 )
@@ -106,31 +106,9 @@ try {
     & $pythonExe (Join-Path $OutputDir "get-pip.py") --no-warn-script-location
     if ($LASTEXITCODE -ne 0) { throw "get-pip.py failed with exit code $LASTEXITCODE" }
 
-    # markitdown[all]==0.1.5 pins youtube-transcript-api~=1.0.0, but 1.0.x wheels
-    # do not support Python 3.14. Install core + extras with a 3.14-compatible pin.
-    Write-Step "Installing markitdown==$MarkitdownVersion (core)"
-    & $pythonExe -m pip install --no-warn-script-location "markitdown==$MarkitdownVersion"
-    if ($LASTEXITCODE -ne 0) { throw "pip install markitdown failed with exit code $LASTEXITCODE" }
-
-    Write-Step "Installing markitdown [all] extras (Python 3.14 compatible pins)"
-    $extras = @(
-        "azure-ai-documentintelligence",
-        "azure-identity",
-        "lxml",
-        "mammoth~=1.11.0",
-        "olefile",
-        "openpyxl",
-        "pandas",
-        "pdfminer-six>=20251230",
-        "pdfplumber>=0.11.9",
-        "pydub",
-        "python-pptx",
-        "speechrecognition",
-        "xlrd",
-        "youtube-transcript-api>=1.2.3"
-    )
-    & $pythonExe -m pip install --no-warn-script-location @extras
-    if ($LASTEXITCODE -ne 0) { throw "pip install markitdown extras failed with exit code $LASTEXITCODE" }
+    Write-Step "Installing markitdown[all]==$MarkitdownVersion"
+    & $pythonExe -m pip install --no-warn-script-location "markitdown[all]==$MarkitdownVersion"
+    if ($LASTEXITCODE -ne 0) { throw "pip install markitdown[all] failed with exit code $LASTEXITCODE" }
 
     $cleanupScript = Join-Path $repoRoot "build\remove_pycache.py"
     if (Test-Path -LiteralPath $cleanupScript) {
